@@ -6,6 +6,7 @@ const React = require("react");
 const ReactDOMServer = require("react-dom/server");
 const sharp = require("sharp");
 const fa = require("react-icons/fa");
+const X = require("./deck_extra");
 
 const OUT = process.argv[2] || "Dataverse-Security-Explained.pptx";
 const APPLY_THEME = process.argv[3];
@@ -73,6 +74,16 @@ pres.defineSlideMaster({
   slideNumber: { x: 12.2, y: 7.0, w: 0.5, h: 0.3, fontSize: 10, color: C.background2, align: "right" },
 });
 
+pres.defineSlideMaster({
+  title: "DIVIDER",
+  background: { color: C.text2 },
+  objects: [
+    { placeholder: { options: { name: "title", type: "title", x: 0.8, y: 2.85, w: 8.4, h: 1.2, fontSize: 40, bold: true, color: C.background1, valign: "bottom", align: "left", margin: 0 }, text: "" } },
+    { placeholder: { options: { name: "body", type: "body", x: 0.8, y: 4.2, w: 8.4, h: 1.0, fontSize: 18, color: C.background2, valign: "top", margin: 0 }, text: "" } },
+  ],
+  slideNumber: { x: 12.2, y: 7.0, w: 0.5, h: 0.3, fontSize: 10, color: C.background2, align: "right" },
+});
+
 // ---------- helpers ----------
 let objN = 0;
 const nm = (p) => `${p}-${++objN}`;
@@ -115,13 +126,29 @@ function header(s, title, lead) {
   s.addText(title, { placeholder: "title" });
   if (lead) s.addText(lead, { placeholder: "body" });
 }
+function tbl(s, rows, o) {
+  const data = rows.map((r, i) => r.map((c, j) => {
+    if (i === 0) return { text: c, options: { bold: true, color: HEX.lt1, fill: { color: HEX.dk2 } } };
+    const opt = {};
+    if (j === 0 && o.boldFirstCol) { opt.bold = true; opt.color = HEX.dk2; }
+    if (o.yesNo && (c === "Yes" || c === "No")) { opt.bold = true; opt.color = c === "Yes" ? HEX.accent5 : HEX.accent3; }
+    return { text: c, options: opt };
+  }));
+  s.addTable(data, { x: o.x, y: o.y, w: o.w, colW: o.colW, rowH: o.rowH, fontSize: o.fontSize ?? 14, color: HEX.dk1, valign: "middle",
+    border: { type: "solid", pt: 0.75, color: "D5DDE5" }, fill: { color: HEX.lt1 }, margin: 0.06, objectName: nm("table") });
+}
+function bullets(s, items, x, y, w, h, size = 14, color) {
+  txt(s, items.map((t, k) => ({ text: t, options: { bullet: true, breakLine: k < items.length - 1 } })), x, y, w, h, { size, psa: 6, color });
+}
 
 (async () => {
   const I = {};
   for (const n of ["FaSignInAlt", "FaUserShield", "FaSitemap", "FaUsers", "FaLock", "FaShareAlt", "FaUserTie", "FaLayerGroup",
-    "FaRandom", "FaCheck", "FaUserCog", "FaFlask", "FaMask", "FaCubes", "FaUser", "FaUserFriends", "FaIdBadge", "FaBuilding"]) {
+    "FaRandom", "FaCheck", "FaUserCog", "FaFlask", "FaMask", "FaCubes", "FaUser", "FaUserFriends", "FaIdBadge", "FaBuilding",
+    "FaCloud", "FaKey", "FaCogs", "FaGlobe", "FaFileAlt", "FaClipboardList", "FaProjectDiagram", "FaSearch", "FaEye", "FaDatabase"]) {
     I[n] = await icon(n);
   }
+  const K = { pres, C, HEX, I, box, txt, line, circleIcon, pill, header, nm, tbl, bullets };
 
   // ===== 1. Title =====
   pres.addSection({ title: "Introduction" });
@@ -137,8 +164,11 @@ function header(s, title, lead) {
     txt(s, t, 10.8 + i * 0.12, 1.35 + i * 0.95, 1.75, 0.8, { size: 15, bold: true, color: i === 4 ? C.text1 : C.background1, valign: "middle" }));
   s.addNotes("This deck explains, layer by layer, how Microsoft Dataverse decides what a user can see and do. Every diagram is native PowerPoint shapes, so you can recolour or rearrange it. A matching Visio file holds the same core diagrams.");
 
+  X.agenda(K);
+
   // ===== 2. Layers =====
   pres.addSection({ title: "Foundations" });
+  X.divider(K, X.SEC.found, "01", "Foundations", "Environment access, business units, access levels, security roles and privileges", "FaLayerGroup");
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Foundations" });
   header(s, "Five layers decide what a user can see", "Each layer answers one question. A user needs to pass all of them to work with a record or column.");
   const layers = [
@@ -164,6 +194,8 @@ function header(s, title, lead) {
     { text: "System Administrator bypasses role and column checks.", options: {} },
   ], 10.1, 2.8, 2.4, 3.6, { size: 14, color: C.background1, psa: 10 });
   s.addNotes("Dataverse security is additive: each role, team membership, share or hierarchy relationship can only add access. Nothing subtracts it except column security, which narrows what can be seen inside records you can already open.");
+
+  X.envAccess(K);
 
   // ===== 3. BU hierarchy =====
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Foundations" });
@@ -258,7 +290,7 @@ function header(s, title, lead) {
     else { s.addShape(pres.shapes.OVAL, { x, y: 5.6, w: 0.32, h: 0.32, fill: { color: lvl[c][0] }, line: { type: "none" }, objectName: nm("legend") }); txt(s, c, x, 5.6, 0.32, 0.32, { size: 10, bold: true, align: "center", valign: "middle", color: lvl[c][1] }); }
     txt(s, l, x + 0.4, 5.6, 1.2, 0.32, { size: 13, valign: "middle" });
   });
-  txt(s, "Append: attach other records to this one · Append To: let this record be attached to · Assign: change the owner · Share: grant access to others", 0.75, 6.1, 8.2, 0.6, { size: 13, color: C.accent6 });
+  txt(s, "Append: attach this record to another (e.g. a note to an opportunity) · Append To: let others be attached to this one · Assign: change the owner · Share: grant access to others", 0.75, 6.1, 8.2, 0.6, { size: 13, color: C.accent6 });
   box(s, 9.3, 1.9, 3.45, 4.8, { fill: C.text2, name: "facts" });
   txt(s, "Good to know", 9.55, 2.05, 3.0, 0.45, { size: 18, bold: true, color: C.accent2 });
   txt(s, [
@@ -273,8 +305,12 @@ function header(s, title, lead) {
   ], 9.55, 2.55, 3.0, 4.0, { size: 14, color: C.background1, psa: 4 });
   s.addNotes("Read the grid row by row. Salesperson can read all accounts in their BU but only edit, delete, assign and share the ones they own. They can read every case in the organization but can't change one. Append and Append To are needed together to link records, for example a contact to an account.");
 
+  X.privileges(K);
+  X.predefinedRoles(K);
+
   // ===== 6. Record ownership =====
   pres.addSection({ title: "Ownership and business units" });
+  X.divider(K, X.SEC.own, "02", "Ownership & business units", "Owner vs. Owning Business Unit, and classic vs. modernized (matrix) business units", "FaSitemap");
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Ownership and business units" });
   header(s, "Every record carries two security stamps", "Owner says who owns the record. Owning Business Unit says where it lives in the BU tree.");
   box(s, 0.6, 1.95, 4.7, 3.55, { fill: C.background1, line: C.accent6, lw: 0.75, shadow: true, name: "record" });
@@ -366,14 +402,15 @@ function header(s, title, lead) {
   s.addNotes("The same role, Salesperson, can be assigned more than once from different BUs. Each copy gives its access level relative to the BU it was assigned from. Users still need a role from their own BU with the user-settings privileges (see Basic User) to run model-driven apps. A user can own a record in any BU if one of their roles gives Read on that table.");
 
   // ===== 9. Teams =====
-  pres.addSection({ title: "Extending access" });
-  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Extending access" });
+  pres.addSection({ title: X.SEC.teams });
+  X.divider(K, X.SEC.teams, "03", "Teams", "Default, owner, access and Microsoft Entra group teams: how they work, sync and combine", "FaUsers");
+  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: X.SEC.teams });
   header(s, "Teams: four ways to group access", "Assign roles and records to teams, not individuals. Membership then drives access.");
   const teams = [
     ["FaBuilding", C.accent4, "Default BU team", "Yes", "Yes", "Automatic: all users in the BU", "Give a whole BU a role at once"],
     ["FaUsers", C.accent1, "Owner team", "Yes", "Yes", "Managed manually", "Shared ownership of records by a group"],
     ["FaUserFriends", C.accent2, "Access team", "No", "No", "Manual, or per record from a template", "Ad-hoc collaboration on single records"],
-    ["FaIdBadge", C.accent5, "Entra group team", "Yes*", "Yes", "Synced from an Entra security or M365 group", "Role assignment governed in Entra ID"],
+    ["FaIdBadge", C.accent5, "Entra group team", "Yes", "Yes", "Synced from an Entra security or M365 group", "Role assignment governed in Entra ID"],
   ];
   teams.forEach(([ic, colr, t, owns, roles, mem, use], i) => {
     const x = 0.6 + i * 3.07;
@@ -392,46 +429,26 @@ function header(s, title, lead) {
   txt(s, "Member's privilege inheritance (owner team setting)", 0.85, 5.62, 11.6, 0.35, { size: 15, bold: true, color: C.accent2 });
   txt(s, [{ text: "Team privileges only: ", options: { bold: true } }, { text: "members act through the team. Records must be owned by or shared with the team." }], 0.85, 6.0, 5.6, 0.7, { size: 13, color: C.background1 });
   txt(s, [{ text: "Direct User (Basic) access level and team privileges: ", options: { bold: true } }, { text: "members also get the team role's User-level privileges for themselves, e.g. to create records they own." }], 6.6, 6.0, 5.95, 0.7, { size: 13, color: C.background1 });
-  s.addNotes("* An Entra group team can be an owner team (owns records, has roles) or an access team. With modernized BUs, a common pattern is one Entra group team per BU, holding that BU's role. Users then join the matching Entra group to get that BU's data.");
+  s.addNotes("An Entra group team behaves like an owner team: it owns records and holds roles. Its type follows the Entra group type (Security or Microsoft 365). With modernized BUs, a common pattern is one Entra group team per BU, holding that BU's role. Users then join the matching Entra group to get that BU's data.");
 
-  // ===== 10. Sharing & hierarchy =====
-  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Extending access" });
-  header(s, "Sharing and hierarchy add record-level exceptions", "Both open specific records. Neither works unless a role already gives the privilege.");
-  pill(s, "Sharing", 0.6, 1.85, 1.8, 0.42, C.accent2, C.text1, { size: 14 });
-  box(s, 0.8, 2.85, 2.5, 0.95, { fill: C.text2, shadow: true, name: "record" });
-  txt(s, [{ text: "Opportunity #1042", options: { bold: true, breakLine: true } }, { text: "Owner: Ana", options: { fontSize: 12 } }], 0.8, 2.85, 2.5, 0.95, { size: 14, color: C.background1, align: "center", valign: "middle" });
-  box(s, 4.0, 2.4, 2.2, 0.6, { fill: C.accent2, transp: 70, name: "user" });
-  txt(s, "Ben (user)", 4.0, 2.4, 2.2, 0.6, { size: 14, bold: true, align: "center", valign: "middle" });
-  box(s, 4.0, 3.65, 2.2, 0.6, { fill: C.accent2, transp: 70, name: "team" });
-  txt(s, "Bid team (access team)", 4.0, 3.65, 2.2, 0.6, { size: 14, bold: true, align: "center", valign: "middle" });
-  line(s, 3.3, 3.15, 4.0, 2.7, { color: C.accent2, w: 2 });
-  line(s, 3.3, 3.5, 4.0, 3.95, { color: C.accent2, w: 2 });
-  txt(s, "Read · Write", 3.0, 2.25, 1.0, 0.3, { size: 11, color: C.accent6, align: "center" });
-  txt(s, "Read · Append", 2.95, 4.05, 1.1, 0.3, { size: 11, color: C.accent6, align: "center" });
-  const sb = ["Needs the Share privilege. You can only share rights you hold", "The recipient still needs that privilege in a role (at least User level)", "Many shares bloat the PrincipalObjectAccess table. Prefer BUs and teams"];
-  txt(s, sb.map((p, k) => ({ text: p, options: { bullet: true, breakLine: k < sb.length - 1 } })), 0.6, 5.25, 5.8, 1.5, { size: 14, psa: 6 });
-  s.addShape(pres.shapes.LINE, { x: 6.6, y: 1.9, w: 0, h: 4.85, line: { color: C.background2, width: 1.5 }, objectName: nm("divider") });
-  pill(s, "Hierarchy security", 6.85, 1.85, 2.4, 0.42, C.accent4, C.background1, { size: 14 });
-  const org = (t, x, y, w, fill, tc) => { box(s, x, y, w, 0.55, { fill, shadow: true, name: "person" }); txt(s, t, x, y, w, 0.55, { size: 14, bold: true, color: tc, align: "center", valign: "middle" }); };
-  org("Carla · VP", 8.6, 2.45, 2.0, C.text2, C.background1);
-  org("Dev · Manager", 8.6, 3.3, 2.0, C.accent4, C.background1);
-  org("Ana · Rep", 7.35, 4.15, 1.7, C.background2, C.text2);
-  org("Ben · Rep", 10.15, 4.15, 1.7, C.background2, C.text2);
-  line(s, 9.6, 3.0, 9.6, 3.3, { arrow: false });
-  line(s, 9.1, 3.85, 8.3, 4.15, { color: C.accent4, w: 2 });
-  line(s, 10.1, 3.85, 10.9, 4.15, { color: C.accent4, w: 2 });
-  line(s, 8.6, 2.72, 7.9, 4.15, { color: C.accent6, dash: "dash", w: 1.5 });
-  line(s, 10.6, 2.72, 11.3, 4.15, { color: C.accent6, dash: "dash", w: 1.5 });
-  line(s, 7.0, 4.95, 7.5, 4.95, { color: C.accent4, w: 2, arrow: false });
-  txt(s, "read & write (direct manager)", 7.6, 4.8, 2.4, 0.3, { size: 12, color: C.accent4, bold: true, valign: "middle" });
-  line(s, 10.0, 4.95, 10.5, 4.95, { color: C.accent6, w: 1.5, dash: "dash", arrow: false });
-  txt(s, "read-only (higher levels)", 10.6, 4.8, 2.2, 0.3, { size: 12, color: C.accent6, valign: "middle" });
-  const hb = ["Manager hierarchy or position hierarchy (pick one per environment)", "Direct manager gets read and write. Higher managers get read-only", "Set the depth. Users still need at least User-level privileges"];
-  txt(s, hb.map((p, k) => ({ text: p, options: { bullet: true, breakLine: k < hb.length - 1 } })), 6.85, 5.25, 5.9, 1.5, { size: 14, psa: 6 });
-  s.addNotes("Sharing grants per-record access to a user or team through the PrincipalObjectAccess table. Hierarchy security lets managers reach their reports' records based on the Manager field on the user, or on position. Neither can give a privilege that the person's roles don't already include.");
+  X.ownerTeams(K);
+  X.accessTeams(K);
+  X.entraTeams(K);
+  X.entraSync(K);
+  X.refPattern(K);
+  X.teamCompare(K);
 
+  // ===== 10. Sharing, cascading, hierarchy =====
+  pres.addSection({ title: X.SEC.share });
+  X.divider(K, X.SEC.share, "04", "Sharing, cascading & hierarchy", "Record-level exceptions: sharing, relationship cascading and manager or position hierarchies", "FaShareAlt");
+  X.sharing(K);
+  X.cascading(K);
+  X.hierarchy(K);
+
+  pres.addSection({ title: X.SEC.col });
+  X.divider(K, X.SEC.col, "05", "Column security", "Column security profiles, masking rules and field sharing", "FaLock");
   // ===== 11. Column security =====
-  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Extending access" });
+  s = pres.addSlide({ masterName: "CONTENT", sectionTitle: X.SEC.col });
   header(s, "Column security guards sensitive fields", "Column security profiles grant Read, Read unmasked, Create and Update on secured columns.");
   box(s, 0.6, 1.95, 2.7, 3.3, { fill: C.text2, shadow: true, name: "column" });
   circleIcon(s, I.FaLock, 0.8, 2.15, 0.6, C.accent2);
@@ -473,8 +490,11 @@ function header(s, title, lead) {
   });
   s.addNotes("A secured column is hidden from everyone except system administrators until a column security profile grants access. Profiles are assigned to users or teams. With a masking rule, Read shows the masked value, and Read unmasked (One record or All records) controls who may request the real value. Field sharing can also grant column access on a single record.");
 
+  X.columnSetup(K);
+
   // ===== 12. Decision flow =====
   pres.addSection({ title: "Putting it together" });
+  X.divider(K, X.SEC.together, "06", "Putting it together", "Decision flow, troubleshooting, Power Pages, recommendations and settings", "FaCheck");
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Putting it together" });
   header(s, "How Dataverse answers \"Can Ana read this account?\"", "Every path is checked and the first yes wins. Column security then filters the columns.");
   box(s, 3.75, 1.85, 9.0, 0.6, { fill: C.accent5, name: "granted" });
@@ -510,6 +530,9 @@ function header(s, title, lead) {
   txt(s, [{ text: "Why step 1 comes first: ", options: { bold: true, color: C.text2 } }, { text: "sharing and hierarchy can't give a privilege that no role holds. Without at least User-level Read, every other path fails." }], 3.95, 5.4, 5.2, 1.25, { size: 14, valign: "middle" });
   s.addNotes("Use this as a troubleshooting checklist. Most 'why can't I see this record?' tickets come from step 1 (no role or wrong BU on the role) or step 2 (the record's owning BU is outside the role's depth). With modernized BUs, check which BU each role was assigned from.");
 
+  X.troubleshooting(K);
+  X.powerPages(K);
+
   // ===== 13. Recommendations =====
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Putting it together" });
   header(s, "Design recommendations", "Patterns that keep Dataverse security easy to understand and fast.");
@@ -543,6 +566,8 @@ function header(s, title, lead) {
   txt(s, "Source: Microsoft Learn: Power Platform admin › Security › Business units, Modernized business units, Column-level security, Masking rules.", 0.6, 6.5, 12.1, 0.35, { size: 12, color: C.accent6 });
   s.addNotes("Docs: learn.microsoft.com/power-platform/admin/wp-security-cds ; learn.microsoft.com/power-platform/admin/modernized-business-units-security ; learn.microsoft.com/power-platform/admin/field-level-security ; learn.microsoft.com/power-platform/admin/create-manage-masking-rules");
 
+  X.settings2(K);
+
   // ===== 15. Summary =====
   s = pres.addSlide({ masterName: "CONTENT_DARK", sectionTitle: "Putting it together" });
   header(s, "Three things to remember", "If you only keep one slide, keep this one.");
@@ -550,9 +575,9 @@ function header(s, title, lead) {
    ["2", "Records carry Owner + Owning BU", "Modernized BUs let the two differ, giving matrix access without sharing."],
    ["3", "Columns are the last gate", "Column security and masking narrow what record access already allows."]].forEach(([n, h, b], i) => {
     const x = 0.6 + i * 4.1;
-    txt(s, n, x, 2.4, 1.2, 1.2, { size: 66, bold: true, color: C.accent2 });
-    txt(s, h, x, 3.75, 3.8, 0.85, { size: 22, bold: true, color: C.background1 });
-    txt(s, b, x, 4.7, 3.7, 1.3, { size: 16, color: C.background2 });
+    txt(s, n, x, 2.9, 1.2, 1.2, { size: 66, bold: true, color: C.accent2 });
+    txt(s, h, x, 4.25, 3.8, 0.85, { size: 22, bold: true, color: C.background1 });
+    txt(s, b, x, 5.2, 3.7, 1.3, { size: 16, color: C.background2 });
   });
   s.addNotes("Recap: roles, ownership and BUs, then column security. Use the decision-flow slide when troubleshooting access.");
 
